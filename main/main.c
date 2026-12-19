@@ -16,7 +16,9 @@
 #include "led_strip.h"
 
 #include "lcd_pins.h"
+#include "lcd_draw.h"
 #include "st7701_init_cmds.h"
+#include "pic.h"
 
 static const char *TAG = "rgb_st7701";
 
@@ -188,7 +190,15 @@ void app_main(void)
         for (size_t i = 0; i < pixels; i++) {
             p[i] = colors[index];
         }
-        
+        lcd_show_string(p, 0, 0, "Hello World!", 32, 0xFFFF);
+        lcd_show_int(p, 0, 40, 12345, 5, 32, 0xFFFF);
+        lcd_show_float1(p, 0, 80, 12.3f, 4, 32, 0xFFFF);
+        lcd_fill_rect(p, 138, 120, 100, 100, 0xFFFF);
+
+        lcd_show_picture_rgb565(p, 68, 220, 240, 320, gImage_1);
+        lcd_show_picture_rgb565(p, 68, 380, 240, 320, gImage_2);
+        lcd_show_picture_rgb565(p, 68, 540, 240, 320, gImage_3);
+        lcd_show_picture_rgb565(p, 68, 700, 240, 320, gImage_4);
 
         uint8_t r = index == 0 ? 255 : 0;
         uint8_t g = index == 1 ? 255 : 0;
