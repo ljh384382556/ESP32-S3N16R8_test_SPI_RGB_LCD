@@ -32,10 +32,14 @@ static bool rgb_vsync_callback(esp_lcd_panel_handle_t panel,
     return false;
 }
 
+//ESP-IDF 约定 data_gpio_nums[0..4]=B0..B4、[5..10]=G0..G5、[11..15]=R0..R4
 static const int rgb_data_gpios[] = {
-    GPIO_NUM_40, GPIO_NUM_41, GPIO_NUM_42, GPIO_NUM_2, GPIO_NUM_1,
-    GPIO_NUM_21, GPIO_NUM_47, GPIO_NUM_19, GPIO_NUM_6, GPIO_NUM_38, GPIO_NUM_39,
-    GPIO_NUM_10, GPIO_NUM_11, GPIO_NUM_12, GPIO_NUM_13, GPIO_NUM_14,
+    // GPIO_NUM_40, GPIO_NUM_41, GPIO_NUM_42, GPIO_NUM_2, GPIO_NUM_1,
+    // GPIO_NUM_21, GPIO_NUM_47, GPIO_NUM_19, GPIO_NUM_6, GPIO_NUM_38, GPIO_NUM_39,
+    // GPIO_NUM_10, GPIO_NUM_11, GPIO_NUM_12, GPIO_NUM_13, GPIO_NUM_14,
+    GPIO_NUM_14, GPIO_NUM_13, GPIO_NUM_12, GPIO_NUM_11, GPIO_NUM_10,               // B0..B4
+    GPIO_NUM_39, GPIO_NUM_38, GPIO_NUM_6,  GPIO_NUM_19, GPIO_NUM_47, GPIO_NUM_21, // G0..G5
+    GPIO_NUM_1,  GPIO_NUM_2,  GPIO_NUM_42, GPIO_NUM_41, GPIO_NUM_40,              // R0..R4
 };
 
 static void reset_st7701(void)
@@ -134,7 +138,6 @@ void app_main(void)
         .on_vsync = rgb_vsync_callback,
     };
     ESP_ERROR_CHECK(esp_lcd_rgb_panel_register_event_callbacks(panel, &rgb_callbacks, NULL));
-    ESP_ERROR_CHECK(esp_lcd_panel_init(panel));
 
     spi_line_config_t line_config = {
         .cs_io_type = IO_TYPE_GPIO,
@@ -166,10 +169,12 @@ void app_main(void)
     send_st7701_init(io);
     esp_lcd_panel_io_del(io);
 
+    // ST7701 已退出 Sleep 并开显示，再启动 RGB 扫描，避免冷启动花屏
+    ESP_ERROR_CHECK(esp_lcd_panel_init(panel));
+
     /* RMT is initialized only after the RGB LCD panel has been created. */
     led_strip_handle_t strip = create_ws2812();
 
-    // ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel, true));// RGB 面板不适用，用背光控制
     gpio_reset_pin(LCD_BL_GPIO);
     gpio_set_direction(LCD_BL_GPIO, GPIO_MODE_OUTPUT);
     gpio_set_level(LCD_BL_GPIO, 1);
@@ -181,24 +186,30 @@ void app_main(void)
         return;
     }
 
-    const uint16_t colors[] = {0xF800, 0x07E0, 0x001F};
+    // const uint16_t colors[] = {0xF800, 0x07E0, 0x001F};
+    const uint16_t colors[] = {0x0000, 0xFFFF, 0xF800, 0x07E0, 0x001F, 0xFFE0, 0x07FF, 0xF81F, 0x8410, 0x4208, 0xC618, 0xFD20, 0xFC18, 0x8A20, 0x8010, 0x0010, 0x0400, 0x8400, 0xC618, 0x0011, 0x190E, 0x0451, 0xFEC0, 0xFD2A, 0xFC4D, 0xFBE0, 0x87FF, 0xADF5, 0x47EF, 0x9B66}; // 橙色、黄绿、天蓝
     const char *names[] = {"RED", "GREEN", "BLUE"};
+    const char *names1[] = {"BLACK", "WHITE", "RED", "GREEN", "BLUE", "YELLOW", "CYAN", "MAGENTA",
+                            "GRAY", "DARKGRAY", "LIGHTGRAY", "ORANGE", "PINK", "BROWN", "PURPLE",
+                            "Dark Blue", "Dark Green", "OLIVE", "SILVER", "Navy Blue", "Navy Blue", "Dark Cyan",
+                            "Gold", "CORAL", "Tomato Red", "Orange Red", "Sky Blue", "Light Blue",
+                            "Blue-Green", "Yellow-Green"};
     size_t index = 0;
+    size_t index1 = 0;
     const size_t pixels = LCD_H_RES * LCD_V_RES;
     while (true) {
         uint16_t *p = fb;
         for (size_t i = 0; i < pixels; i++) {
-            p[i] = colors[index];
+            p[i] = colors[index1];
         }
         lcd_show_string(p, 0, 0, "Hello World!", 32, 0xFFFF);
         lcd_show_int(p, 0, 40, 12345, 5, 32, 0xFFFF);
         lcd_show_float1(p, 0, 80, 12.3f, 4, 32, 0xFFFF);
-        lcd_fill_rect(p, 138, 120, 100, 100, 0xFFFF);
+        lcd_show_string(p, 0, 464, names1[index1], 32, 0xFFFF);
+        lcd_fill_rect(p, 138, 200, 100, 100, 0xFFFF);
 
-        lcd_show_picture_rgb565(p, 68, 220, 240, 320, gImage_1);
-        lcd_show_picture_rgb565(p, 68, 380, 240, 320, gImage_2);
-        lcd_show_picture_rgb565(p, 68, 540, 240, 320, gImage_3);
-        lcd_show_picture_rgb565(p, 68, 700, 240, 320, gImage_4);
+        lcd_show_picture_rgb565(p, 68, 600, 240, 320, gImage_1);
+
 
         uint8_t r = index == 0 ? 255 : 0;
         uint8_t g = index == 1 ? 255 : 0;
@@ -207,6 +218,7 @@ void app_main(void)
         ESP_ERROR_CHECK(led_strip_refresh(strip));
         ESP_LOGI(TAG, "Color: %s", names[index]);
         index = (index + 1) % 3;
+        index1 = (index1 + 1) % 30;
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 
